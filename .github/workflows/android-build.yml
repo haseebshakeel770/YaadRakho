@@ -15,15 +15,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
       - name: Extract Android project ZIP
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
           mkdir -p extracted
           unzip -o YaadRakho-Android-Project.zip -d extracted
           GRADLEW_PATH=$(find "$GITHUB_WORKSPACE/extracted" -type f -name gradlew -print -quit)
           if [ -z "$GRADLEW_PATH" ]; then
-            echo 'ERROR: gradlew not found inside ZIP'
+            echo 'ERROR: gradlew not found in ZIP'
             exit 1
           fi
           echo "PROJECT_DIR=$(dirname "$GRADLEW_PATH")" >> "$GITHUB_ENV"
@@ -39,16 +40,19 @@ jobs:
         with:
           packages: |
             platform-tools
+            platforms;android-35
+            build-tools;35.0.0
           accept-android-sdk-licenses: true
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Download Gradle 8.9
+        run: |
+          curl -fL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP/gradle"
+          "$RUNNER_TEMP/gradle/gradle-8.9/bin/gradle" --version
 
       - name: Build Debug APK
         run: |
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          "$RUNNER_TEMP/gradle/gradle-8.9/bin/gradle" -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
