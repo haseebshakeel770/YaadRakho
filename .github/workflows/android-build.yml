@@ -19,9 +19,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          mkdir -p /tmp/yaadrakho
-          unzip -o YaadRakho-Android-Project.zip -d /tmp/yaadrakho
-          cp -a /tmp/yaadrakho/YaadRakho-Android-Project/. .
+          mkdir -p extracted
+          unzip -o YaadRakho-Android-Project.zip -d extracted
+          GRADLEW_PATH=$(find "$GITHUB_WORKSPACE/extracted" -type f -name gradlew -print -quit)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo 'ERROR: gradlew not found inside ZIP'
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$GRADLEW_PATH")" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -29,24 +34,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+          accept-android-sdk-licenses: true
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Build APK
+      - name: Build Debug APK
         run: |
+          cd "$PROJECT_DIR"
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: YaadRakho-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
